@@ -97,7 +97,7 @@ interface GeminiPayload {
 const API_KEY_STORAGE = 'futurax_gemini_api_key'
 const MODEL_STORAGE = 'futurax_gemini_model'
 const DEFAULT_MODEL = 'gemini-2.5-flash'
-const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro']
+const MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro']
 
 function smoothPoints(pts: Point2D[]): Point2D[] {
   if (pts.length < 3) return pts
@@ -196,7 +196,7 @@ const QUICK_PROMPTS = [
 export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }) => {
   const [apiKey, setApiKey] = useState<string>(() => {
     try {
-      return localStorage.getItem(API_KEY_STORAGE) || getEnvKey()
+      return getEnvKey() || localStorage.getItem(API_KEY_STORAGE) || ''
     } catch {
       return getEnvKey()
     }
@@ -204,18 +204,21 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
   const [keyDraft, setKeyDraft] = useState(apiKey)
   const [model, setModel] = useState<string>(() => {
     try {
-      return localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL
+      const saved = localStorage.getItem(MODEL_STORAGE)
+      return saved && MODELS.includes(saved) ? saved : DEFAULT_MODEL
     } catch {
       return DEFAULT_MODEL
     }
   })
   const [showSettings, setShowSettings] = useState(() => !apiKey)
 
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<Message[]>(() => [
     {
       id: 'welcome',
       role: 'ai',
-      text: 'Hi! I am Futurax AI powered by Gemini. Add your Gemini API key in settings to start chatting, talking by voice, drawing anything, or improvising your 3D model.',
+      text: apiKey
+        ? 'Hi! I am Futurax AI powered by Gemini 2.5 Flash. Tap the mic to talk live or type anything — I can chat, draw 3D objects, switch CAD view, and improvise your sketch!'
+        : 'Hi! I am Futurax AI powered by Gemini. Add your Gemini API key in settings to start chatting, talking by voice, drawing anything, or improvising your 3D model.',
     },
   ])
   const [input, setInput] = useState('')
