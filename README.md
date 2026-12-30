@@ -1,32 +1,17 @@
-# React + TypeScript + Vite
+# FUTURAX — Real-Time 3D, CAD & Voice AI Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Created by **BiswoFuturist369** (`biswo3690@gmail.com` · [𝕏 @futurax369](https://x.com/futurax369)).
 
-Currently, two official plugins are available:
+## Features
+- **Draw-to-3D Studio**: Sketch any letter, logo, or shape on the left and watch crisp solid beveled 3D (`ExtrudeGeometry`), Tube, Ribbon, or Crystal geometry appear live on the right.
+- **Instant Restyling**: Switch between `Solid`, `Tube`, `Ribbon`, and `Crystal` *after* drawing to transform everything immediately.
+- **View Modes (`3D` · `2D` · `CAD`)**: Solid perspective orbit view, flat orthographic 2D projection, and AutoCAD blueprint view with edge outlines and live `W × H × D mm` dimensions.
+- **Movable Futurax AI Voice Agent**: Drag anywhere on screen, talk in real time or type, powered by Gemini with automatic model fallback and a secure `/api/gemini` Vercel proxy.
+- **Export & Vault**: Resizable split divider, 10 daily creations saved to the animated 3D Work gallery, plus `.GLB` model and `.WEBM` video downloads.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Deploy on Vercel (Keeping Your API Key Hidden)
+1. Import **`BiswoFuturist369/ImageBeyond_with_3D`** into [Vercel](https://vercel.com/new).
+2. Under **Environment Variables**, add:
+   - Name: `GEMINI_API_KEY`
+   - Value: *your Gemini API key* (do **NOT** prefix with `VITE_` — this keeps it hidden server-side inside `/api/gemini`!).
+3. Click **Deploy**.

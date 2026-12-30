@@ -523,13 +523,6 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
     const text = raw.trim()
     if (!text || sendingRef.current) return
 
-    const activeKey = getEnvKey()
-    if (!activeKey) {
-      pushMsg('user', text)
-      pushMsg('ai', 'AI service is currently unavailable. Please try again later.', true)
-      return
-    }
-
     sendingRef.current = true
     setLoading(true)
     pushMsg('user', text)
@@ -558,43 +551,73 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
 
     try {
       let lastErr = ''
-      for (const candidateModel of MODEL_CHAIN) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(activeKey)}`
-        const res = await fetch(endpoint, {
+
+      // 1. Production path: call secure Vercel serverless proxy (/api/gemini) so API key stays hidden server-side
+      let proxyHandled = false
+      try {
+        const proxyRes = await fetch('/api/gemini', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         })
-
-        if (!res.ok) {
-          const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
-          lastErr = errData?.error?.message || `HTTP ${res.status}`
-          // Retry automatically on temporary overload / rate limit / unavailable model
-          if (res.status === 429 || res.status === 503 || res.status === 500 || res.status === 404) {
-            continue
+        if (proxyRes.ok) {
+          const data = (await proxyRes.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
           }
-          break
+          const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+          if (rawReply) {
+            const parsed = parseGeminiJson(rawReply)
+            applyActions(parsed.actions)
+            pushMsg('ai', parsed.reply)
+            return
+          }
+          proxyHandled = true
+        } else if (proxyRes.status !== 404 && proxyRes.status !== 405) {
+          const errData = (await proxyRes.json().catch(() => ({}))) as { error?: { message?: string } }
+          lastErr = errData?.error?.message || `HTTP ${proxyRes.status}`
+          proxyHandled = true
         }
-
-        const data = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> }
-          }>
-        }
-
-        const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
-        if (!rawReply) {
-          lastErr = 'Empty model response'
-          continue
-        }
-
-        const parsed = parseGeminiJson(rawReply)
-        applyActions(parsed.actions)
-        pushMsg('ai', parsed.reply)
-        return
+      } catch {
+        // Ignore and try local dev env fallback if available
       }
 
-      // Seamless local fallback if all Gemini models are temporarily busy
+      // 2. Local dev fallback (only when /api/gemini is absent and local VITE_GEMINI_API_KEY exists)
+      const localKey = getEnvKey()
+      if (!proxyHandled && localKey) {
+        for (const candidateModel of MODEL_CHAIN) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(localKey)}`
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+
+          if (!res.ok) {
+            const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+            lastErr = errData?.error?.message || `HTTP ${res.status}`
+            if (res.status === 429 || res.status === 503 || res.status === 500 || res.status === 404) {
+              continue
+            }
+            break
+          }
+
+          const data = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+          }
+          const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+          if (!rawReply) {
+            lastErr = 'Empty model response'
+            continue
+          }
+
+          const parsed = parseGeminiJson(rawReply)
+          applyActions(parsed.actions)
+          pushMsg('ai', parsed.reply)
+          return
+        }
+      }
+
+      // 3. Seamless local command/shape fallback during traffic spikes
       const local = runLocalFallback(text, ctxRef.current.activeStyle)
       if (local) {
         applyActions(local.actions)
