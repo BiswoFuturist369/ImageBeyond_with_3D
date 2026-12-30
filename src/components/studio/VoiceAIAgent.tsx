@@ -7,9 +7,8 @@ import {
   VolumeX,
   Sparkles,
   X,
-  KeyRound,
   Loader2,
-  Trash2,
+  GripHorizontal,
 } from 'lucide-react'
 import type { MaterialPreset, Point2D, StrokePath, StrokeStyle, ViewMode } from '../../types'
 
@@ -94,10 +93,9 @@ interface GeminiPayload {
   actions?: GeminiActions
 }
 
-const API_KEY_STORAGE = 'futurax_gemini_api_key'
-const MODEL_STORAGE = 'futurax_gemini_model'
 const DEFAULT_MODEL = 'gemini-2.5-flash'
-const MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro']
+const PANEL_W = 380
+const PANEL_H = 460
 
 function smoothPoints(pts: Point2D[]): Point2D[] {
   if (pts.length < 3) return pts
@@ -193,32 +191,21 @@ const QUICK_PROMPTS = [
   'Draw a crown',
 ]
 
-export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }) => {
-  const [apiKey, setApiKey] = useState<string>(() => {
-    try {
-      return getEnvKey() || localStorage.getItem(API_KEY_STORAGE) || ''
-    } catch {
-      return getEnvKey()
-    }
-  })
-  const [keyDraft, setKeyDraft] = useState(apiKey)
-  const [model, setModel] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(MODEL_STORAGE)
-      return saved && MODELS.includes(saved) ? saved : DEFAULT_MODEL
-    } catch {
-      return DEFAULT_MODEL
-    }
-  })
-  const [showSettings, setShowSettings] = useState(() => !apiKey)
+function clampPos(x: number, y: number, w: number, h: number) {
+  const maxX = Math.max(8, window.innerWidth - w - 8)
+  const maxY = Math.max(8, window.innerHeight - h - 8)
+  return {
+    x: Math.max(8, Math.min(maxX, x)),
+    y: Math.max(8, Math.min(maxY, y)),
+  }
+}
 
-  const [messages, setMessages] = useState<Message[]>(() => [
+export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }) => {
+  const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       role: 'ai',
-      text: apiKey
-        ? 'Hi! I am Futurax AI powered by Gemini 2.5 Flash. Tap the mic to talk live or type anything — I can chat, draw 3D objects, switch CAD view, and improvise your sketch!'
-        : 'Hi! I am Futurax AI powered by Gemini. Add your Gemini API key in settings to start chatting, talking by voice, drawing anything, or improvising your 3D model.',
+      text: 'Hi! I am Futurax AI. Drag my header bar to move me anywhere. Tap the mic to talk live or type anything — I can chat, draw 3D objects, switch CAD view, and improvise your sketch!',
     },
   ])
   const [input, setInput] = useState('')
@@ -227,10 +214,17 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
   const [interim, setInterim] = useState('')
   const [speakBack, setSpeakBack] = useState(true)
 
+  // Movable panel position (initialized bottom-right)
+  const [pos, setPos] = useState<{ x: number; y: number }>(() => {
+    if (typeof window === 'undefined') return { x: 24, y: 120 }
+    const pw = Math.min(PANEL_W, window.innerWidth - 32)
+    return clampPos(window.innerWidth - pw - 20, window.innerHeight - PANEL_H - 20, pw, PANEL_H)
+  })
+  const dragOffsetRef = useRef<{ dx: number; dy: number } | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+
   const recRef = useRef<SpeechRecInstance | null>(null)
   const ctxRef = useRef(ctx)
-  const apiKeyRef = useRef(apiKey)
-  const modelRef = useRef(model)
   const speakRef = useRef(speakBack)
   const messagesRef = useRef(messages)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -239,12 +233,6 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
   useEffect(() => {
     ctxRef.current = ctx
   }, [ctx])
-  useEffect(() => {
-    apiKeyRef.current = apiKey
-  }, [apiKey])
-  useEffect(() => {
-    modelRef.current = model
-  }, [model])
   useEffect(() => {
     speakRef.current = speakBack
   }, [speakBack])
@@ -255,6 +243,42 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, interim, loading])
+
+  // Keep panel inside viewport on window resize
+  useEffect(() => {
+    const onResize = () => {
+      const rect = panelRef.current?.getBoundingClientRect()
+      const pw = rect?.width ?? Math.min(PANEL_W, window.innerWidth - 32)
+      const ph = rect?.height ?? PANEL_H
+      setPos((p) => clampPos(p.x, p.y, pw, ph))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Do not start drag when clicking buttons inside the header
+    if ((e.target as HTMLElement).closest('button')) return
+    dragOffsetRef.current = {
+      dx: e.clientX - pos.x,
+      dy: e.clientY - pos.y,
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    document.body.style.userSelect = 'none'
+  }
+
+  const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragOffsetRef.current) return
+    const rect = panelRef.current?.getBoundingClientRect()
+    const pw = rect?.width ?? Math.min(PANEL_W, window.innerWidth - 32)
+    const ph = rect?.height ?? PANEL_H
+    setPos(clampPos(e.clientX - dragOffsetRef.current.dx, e.clientY - dragOffsetRef.current.dy, pw, ph))
+  }
+
+  const handleDragEnd = () => {
+    dragOffsetRef.current = null
+    document.body.style.userSelect = ''
+  }
 
   const speak = (text: string) => {
     if (!speakRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) return
@@ -403,11 +427,10 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
     const text = raw.trim()
     if (!text || sendingRef.current) return
 
-    const activeKey = apiKeyRef.current.trim()
+    const activeKey = getEnvKey()
     if (!activeKey) {
       pushMsg('user', text)
-      pushMsg('ai', 'Please paste your Gemini API key in the key settings above so I can reply and control your 3D studio.', true)
-      setShowSettings(true)
+      pushMsg('ai', 'AI service is currently unavailable. Please try again later.', true)
       return
     }
 
@@ -438,7 +461,7 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
     }
 
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelRef.current)}:generateContent?key=${encodeURIComponent(activeKey)}`
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -447,8 +470,8 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
 
       if (!res.ok) {
         const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
-        const msg = errData?.error?.message || `Gemini API returned HTTP ${res.status}`
-        pushMsg('ai', `Gemini error: ${msg}`, true)
+        const msg = errData?.error?.message || `Service error (HTTP ${res.status})`
+        pushMsg('ai', msg, true)
         return
       }
 
@@ -460,48 +483,18 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
 
       const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
       if (!rawReply) {
-        pushMsg('ai', 'Gemini returned an empty response. Please try rephrasing.', true)
+        pushMsg('ai', 'I could not generate a response. Please try rephrasing.', true)
         return
       }
 
       const parsed = parseGeminiJson(rawReply)
       applyActions(parsed.actions)
       pushMsg('ai', parsed.reply)
-    } catch (err) {
-      pushMsg(
-        'ai',
-        `Network error reaching Gemini: ${err instanceof Error ? err.message : 'Check your internet connection or API key.'}`,
-        true,
-      )
+    } catch {
+      pushMsg('ai', 'Network error — please check your internet connection and try again.', true)
     } finally {
       sendingRef.current = false
       setLoading(false)
-    }
-  }
-
-  const saveKey = () => {
-    const clean = keyDraft.trim()
-    setApiKey(clean)
-    try {
-      if (clean) localStorage.setItem(API_KEY_STORAGE, clean)
-      else localStorage.removeItem(API_KEY_STORAGE)
-      localStorage.setItem(MODEL_STORAGE, model)
-    } catch {
-      // ignore storage errors
-    }
-    setShowSettings(false)
-    if (clean) {
-      pushMsg('ai', `Gemini (${model}) is connected! Talk or type anything — I can chat, draw 3D objects, and transform your model live.`)
-    }
-  }
-
-  const clearKey = () => {
-    setApiKey('')
-    setKeyDraft('')
-    try {
-      localStorage.removeItem(API_KEY_STORAGE)
-    } catch {
-      // ignore
     }
   }
 
@@ -569,17 +562,27 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
   if (!open) return null
 
   return (
-    <div className="fixed right-4 bottom-4 z-[65] flex h-[480px] w-[calc(100vw-2rem)] max-w-[380px] flex-col overflow-hidden rounded-2xl border border-[#b8a4ff]/35 bg-[#090717]/95 shadow-[0_24px_80px_rgba(0,0,0,0.88)] backdrop-blur-xl">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0e0b22] px-4 py-3">
+    <div
+      ref={panelRef}
+      style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+      className="fixed z-[65] flex h-[460px] w-[calc(100vw-2rem)] max-w-[380px] flex-col overflow-hidden rounded-2xl border border-[#b8a4ff]/35 bg-[#090717]/95 shadow-[0_24px_80px_rgba(0,0,0,0.88)] backdrop-blur-xl"
+    >
+      {/* Draggable Header Bar */}
+      <div
+        onPointerDown={handleDragStart}
+        onPointerMove={handleDragMove}
+        onPointerUp={handleDragEnd}
+        onPointerCancel={handleDragEnd}
+        className="flex cursor-grab items-center justify-between border-b border-white/[0.08] bg-[#0e0b22] px-3.5 py-3 touch-none active:cursor-grabbing"
+        title="Drag to move anywhere"
+      >
         <div className="flex items-center gap-2">
+          <GripHorizontal className="h-4 w-4 text-[#8d87a8]" />
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#b8a4ff]/20 text-[#d8ceff]">
             <Sparkles className="h-4 w-4" />
           </span>
           <div>
-            <div className="font-display text-xs font-bold text-white">
-              Futurax AI <span className="font-normal text-[#9ef0df]">· Gemini</span>
-            </div>
+            <div className="font-display text-xs font-bold text-white">Futurax AI</div>
             <div className="flex items-center gap-1.5 text-[10px] text-[#9893b0]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -587,33 +590,14 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
                     ? 'animate-ping bg-[#b8a4ff]'
                     : listening
                       ? 'animate-pulse bg-[#9ef0df]'
-                      : apiKey
-                        ? 'bg-[#9ef0df]'
-                        : 'bg-amber-400'
+                      : 'bg-[#9ef0df]'
                 }`}
               />
-              {loading
-                ? 'Gemini thinking…'
-                : listening
-                  ? 'Listening live…'
-                  : apiKey
-                    ? model
-                    : 'API key required'}
+              {loading ? 'Thinking…' : listening ? 'Listening live…' : 'Voice & text ready'}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <button
-            onClick={() => setShowSettings((s) => !s)}
-            className={`rounded-lg p-1.5 transition ${
-              showSettings || !apiKey
-                ? 'bg-[#b8a4ff]/20 text-[#dfd6ff]'
-                : 'text-[#b5b0ca] hover:bg-white/10 hover:text-white'
-            }`}
-            title="Gemini API key settings"
-          >
-            <KeyRound className="h-4 w-4" />
-          </button>
           <button
             onClick={() => setSpeakBack((s) => !s)}
             className="rounded-lg p-1.5 text-[#b5b0ca] hover:bg-white/10 hover:text-white"
@@ -634,61 +618,6 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
           </button>
         </div>
       </div>
-
-      {/* Gemini API Key Settings Drawer */}
-      {showSettings && (
-        <div className="space-y-2 border-b border-white/[0.08] bg-[#120d29] px-3.5 py-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-white">Gemini API Key</span>
-            <a
-              href="https://aistudio.google.com/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[10px] text-[#9ef0df] hover:underline"
-            >
-              Get key ↗
-            </a>
-          </div>
-          <input
-            type="password"
-            value={keyDraft}
-            onChange={(e) => setKeyDraft(e.target.value)}
-            placeholder="Paste AIza... key (saved locally)"
-            className="w-full rounded-lg border border-white/15 bg-black/55 px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#b8a4ff]/60 focus:outline-none"
-          />
-          <div className="flex items-center gap-2">
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="flex-1 rounded-lg border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] text-white focus:border-[#b8a4ff]/60 focus:outline-none"
-            >
-              {MODELS.map((m) => (
-                <option key={m} value={m} className="bg-[#0b081b]">
-                  {m}
-                </option>
-              ))}
-            </select>
-            {apiKey && (
-              <button
-                onClick={clearKey}
-                className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
-                title="Remove saved key"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button
-              onClick={saveKey}
-              className="rounded-lg bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#0a0814] hover:bg-[#e7e0ff]"
-            >
-              Save
-            </button>
-          </div>
-          <p className="text-[10px] leading-snug text-[#8d87a8]">
-            Stored only in your browser&apos;s localStorage — never committed to GitHub.
-          </p>
-        </div>
-      )}
 
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3 text-xs">
@@ -761,7 +690,7 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Gemini or give 3D instructions…"
+          placeholder="Ask or give 3D instructions…"
           className="flex-1 rounded-full border border-white/12 bg-black/50 px-3.5 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#b8a4ff]/60 focus:outline-none"
         />
 
@@ -769,7 +698,7 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
           type="submit"
           disabled={loading || !input.trim()}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0814] transition hover:bg-[#e5deff] disabled:opacity-40"
-          aria-label="Send message to Gemini"
+          aria-label="Send message"
         >
           <Send className="h-3.5 w-3.5" />
         </button>

@@ -40,9 +40,10 @@ export const WorkSection: React.FC<WorkSectionProps> = ({
   }, [])
 
   const items = useMemo(() => {
-    if (filter === 'mine') return userCreations
+    const safeUser = userCreations.filter((c) => c.kind !== 'motion')
+    if (filter === 'mine') return safeUser
     if (filter === 'featured') return presets
-    return [...userCreations, ...presets]
+    return [...safeUser, ...presets]
   }, [filter, presets, userCreations])
 
   // Single shared offscreen WebGL renderer blitting 3D animated frames onto every card canvas

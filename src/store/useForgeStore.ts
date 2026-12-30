@@ -57,7 +57,13 @@ export function loadUserCreations(): CreationItem[] {
     const raw = localStorage.getItem(CREATIONS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as CreationItem[]
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    // Purge legacy motion moment items automatically
+    const cleaned = parsed.filter((item) => item && item.kind !== 'motion')
+    if (cleaned.length !== parsed.length) {
+      localStorage.setItem(CREATIONS_KEY, JSON.stringify(cleaned))
+    }
+    return cleaned
   } catch {
     return []
   }
