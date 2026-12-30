@@ -93,9 +93,105 @@ interface GeminiPayload {
   actions?: GeminiActions
 }
 
-const DEFAULT_MODEL = 'gemini-2.5-flash'
+const MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash']
 const PANEL_W = 380
 const PANEL_H = 460
+
+/** Instant local fallback if all Gemini models are temporarily overloaded (503/429) */
+function runLocalFallback(raw: string, style: StrokeStyle): GeminiPayload | null {
+  const cmd = raw.toLowerCase()
+  const actions: GeminiActions = {}
+  const notes: string[] = []
+
+  if (cmd.includes('tree')) {
+    actions.replaceStrokes = true
+    actions.drawStrokes = [
+      // Trunk
+      { color: '#a16207', width: 14, style: 'solid', points: [{ x: 0.5, y: 0.84 }, { x: 0.5, y: 0.52 }] },
+      // Branches
+      { color: '#a16207', width: 9, style: 'solid', points: [{ x: 0.5, y: 0.62 }, { x: 0.38, y: 0.48 }] },
+      { color: '#a16207', width: 9, style: 'solid', points: [{ x: 0.5, y: 0.6 }, { x: 0.62, y: 0.46 }] },
+      // Layered pine/canopy tiers
+      { color: '#34d399', width: 14, style, points: [{ x: 0.28, y: 0.54 }, { x: 0.5, y: 0.34 }, { x: 0.72, y: 0.54 }, { x: 0.28, y: 0.54 }] },
+      { color: '#6ee7b7', width: 13, style, points: [{ x: 0.33, y: 0.42 }, { x: 0.5, y: 0.22 }, { x: 0.67, y: 0.42 }, { x: 0.33, y: 0.42 }] },
+      { color: '#9ef0df', width: 12, style, points: [{ x: 0.39, y: 0.31 }, { x: 0.5, y: 0.14 }, { x: 0.61, y: 0.31 }, { x: 0.39, y: 0.31 }] },
+    ]
+    notes.push('drew a solid 3D layered tree')
+  } else if (cmd.includes('rocket')) {
+    actions.replaceStrokes = true
+    actions.drawStrokes = [
+      { color: '#b8a4ff', width: 12, style, points: [{ x: 0.42, y: 0.72 }, { x: 0.42, y: 0.38 }, { x: 0.5, y: 0.18 }, { x: 0.58, y: 0.38 }, { x: 0.58, y: 0.72 }, { x: 0.42, y: 0.72 }] },
+      { color: '#9ef0df', width: 11, style, points: [{ x: 0.42, y: 0.56 }, { x: 0.31, y: 0.74 }, { x: 0.42, y: 0.68 }] },
+      { color: '#9ef0df', width: 11, style, points: [{ x: 0.58, y: 0.56 }, { x: 0.69, y: 0.74 }, { x: 0.58, y: 0.68 }] },
+      { color: '#ff782e', width: 10, style, points: [{ x: 0.45, y: 0.73 }, { x: 0.5, y: 0.86 }, { x: 0.55, y: 0.73 }] },
+    ]
+    notes.push('drew a sleek 3D rocket')
+  } else if (cmd.includes('house')) {
+    actions.replaceStrokes = true
+    actions.drawStrokes = [
+      { color: '#b8a4ff', width: 12, style, points: [{ x: 0.3, y: 0.48 }, { x: 0.5, y: 0.24 }, { x: 0.7, y: 0.48 }] },
+      { color: '#9ef0df', width: 12, style, points: [{ x: 0.33, y: 0.48 }, { x: 0.33, y: 0.78 }, { x: 0.67, y: 0.78 }, { x: 0.67, y: 0.48 }] },
+      { color: '#f0abfc', width: 10, style, points: [{ x: 0.45, y: 0.78 }, { x: 0.45, y: 0.6 }, { x: 0.55, y: 0.6 }, { x: 0.55, y: 0.78 }] },
+    ]
+    notes.push('drew a solid 3D house')
+  } else if (cmd.includes('crown')) {
+    actions.replaceStrokes = true
+    actions.drawStrokes = [
+      { color: '#fbbf24', width: 13, style, points: [{ x: 0.25, y: 0.72 }, { x: 0.22, y: 0.38 }, { x: 0.38, y: 0.54 }, { x: 0.5, y: 0.26 }, { x: 0.62, y: 0.54 }, { x: 0.78, y: 0.38 }, { x: 0.75, y: 0.72 }, { x: 0.25, y: 0.72 }] },
+    ]
+    notes.push('drew a solid 3D crown')
+  } else if (cmd.includes('heart')) {
+    const pts: Array<{ x: number; y: number }> = []
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2
+      const x = 16 * Math.pow(Math.sin(a), 3)
+      const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)
+      pts.push({ x: 0.5 + x * 0.017, y: 0.5 - y * 0.019 })
+    }
+    actions.replaceStrokes = true
+    actions.drawStrokes = [{ color: '#f472b6', width: 13, style, points: pts }]
+    notes.push('drew a solid 3D heart')
+  } else if (cmd.includes('star')) {
+    const pts: Array<{ x: number; y: number }> = []
+    for (let i = 0; i <= 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2
+      const r = i % 2 === 0 ? 0.32 : 0.14
+      pts.push({ x: 0.5 + Math.cos(a) * r, y: 0.5 + Math.sin(a) * r })
+    }
+    actions.replaceStrokes = true
+    actions.drawStrokes = [{ color: '#fde047', width: 12, style, points: pts }]
+    notes.push('drew a 3D star')
+  }
+
+  if (cmd.includes('crystal')) { actions.style = 'crystal'; notes.push('switched to Crystal') }
+  else if (cmd.includes('ribbon')) { actions.style = 'ribbon'; notes.push('switched to Ribbon') }
+  else if (cmd.includes('tube')) { actions.style = 'tube'; notes.push('switched to Tube') }
+  else if (cmd.includes('solid')) { actions.style = 'solid'; notes.push('switched to Solid') }
+
+  if (cmd.includes('cad') || cmd.includes('autocad')) { actions.viewMode = 'cad'; notes.push('switched to AutoCAD view') }
+  else if (cmd.includes('2d')) { actions.viewMode = '2d'; notes.push('switched to 2D view') }
+  else if (cmd.includes('3d')) { actions.viewMode = '3d'; notes.push('switched to 3D view') }
+
+  if (cmd.includes('improvise') || cmd.includes('smooth') || cmd.includes('enhance')) {
+    actions.improvise = true
+    notes.push('smoothed and enhanced your drawing')
+  }
+  if (cmd.includes('mirror') || cmd.includes('symmetry')) {
+    actions.mirror = true
+    notes.push('mirrored your drawing')
+  }
+  if (cmd.includes('clear')) {
+    actions.clear = true
+    notes.push('cleared the canvas')
+  }
+  if (cmd.includes('undo')) {
+    actions.undo = true
+    notes.push('undid the last stroke')
+  }
+
+  if (notes.length === 0) return null
+  return { reply: `Done — I ${notes.join(', ')}!`, actions }
+}
 
 function smoothPoints(pts: Point2D[]): Point2D[] {
   if (pts.length < 3) return pts
@@ -461,37 +557,60 @@ export const VoiceAIAgent: React.FC<VoiceAIAgentProps> = ({ open, onClose, ctx }
     }
 
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      let lastErr = ''
+      for (const candidateModel of MODEL_CHAIN) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(activeKey)}`
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
 
-      if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
-        const msg = errData?.error?.message || `Service error (HTTP ${res.status})`
-        pushMsg('ai', msg, true)
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+          lastErr = errData?.error?.message || `HTTP ${res.status}`
+          // Retry automatically on temporary overload / rate limit / unavailable model
+          if (res.status === 429 || res.status === 503 || res.status === 500 || res.status === 404) {
+            continue
+          }
+          break
+        }
+
+        const data = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> }
+          }>
+        }
+
+        const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+        if (!rawReply) {
+          lastErr = 'Empty model response'
+          continue
+        }
+
+        const parsed = parseGeminiJson(rawReply)
+        applyActions(parsed.actions)
+        pushMsg('ai', parsed.reply)
         return
       }
 
-      const data = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> }
-        }>
-      }
-
-      const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
-      if (!rawReply) {
-        pushMsg('ai', 'I could not generate a response. Please try rephrasing.', true)
+      // Seamless local fallback if all Gemini models are temporarily busy
+      const local = runLocalFallback(text, ctxRef.current.activeStyle)
+      if (local) {
+        applyActions(local.actions)
+        pushMsg('ai', local.reply)
         return
       }
 
-      const parsed = parseGeminiJson(rawReply)
-      applyActions(parsed.actions)
-      pushMsg('ai', parsed.reply)
+      pushMsg('ai', lastErr || 'AI servers are briefly busy — please try again in a moment.', true)
     } catch {
-      pushMsg('ai', 'Network error — please check your internet connection and try again.', true)
+      const local = runLocalFallback(text, ctxRef.current.activeStyle)
+      if (local) {
+        applyActions(local.actions)
+        pushMsg('ai', local.reply)
+      } else {
+        pushMsg('ai', 'Network error — please check your internet connection and try again.', true)
+      }
     } finally {
       sendingRef.current = false
       setLoading(false)
