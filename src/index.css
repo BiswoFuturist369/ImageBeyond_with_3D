@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #05040d;
+  --bg-surface: #0b0918;
+  --lavender: #b8a4ff;
+  --violet: #7c5cff;
+  --mint: #9ef0df;
+  --text-primary: #f4f3fb;
+  --text-muted: #9893b0;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    overflow-x: hidden;
+    background: radial-gradient(ellipse 80% 55% at 50% -10%, #1c1238 0%, #05040d 62%);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.032em;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Subtle floating motion for hero title in 3D space */
+@keyframes heroFloat3D {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(4deg) rotateY(-2deg) translateY(0px);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(-3deg) rotateY(2.5deg) translateY(-8px);
+  }
+}
+
+.hero-3d-text {
+  animation: heroFloat3D 10s ease-in-out infinite;
+  transform-style: preserve-3d;
+  text-shadow: 0 22px 60px rgba(124, 92, 255, 0.28);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+.float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(184, 164, 255, 0.26), 0 10px 40px rgba(124, 92, 255, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(184, 164, 255, 0), 0 14px 56px rgba(158, 240, 223, 0.28);
+  }
+}
+
+.btn-fly-glow {
+  animation: pulseRing 3.4s ease-in-out infinite;
+}
+
+/* Refined sleek pill badge matching reference aesthetic */
+.futurax-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(184, 164, 255, 0.22);
+  background: rgba(18, 14, 34, 0.72);
+  padding: 0.35rem 0.95rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #cfc8ee;
+  backdrop-filter: blur(12px);
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06050f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #282047;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #7c5cff;
+}
