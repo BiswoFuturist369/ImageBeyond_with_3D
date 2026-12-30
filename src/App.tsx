@@ -94,7 +94,7 @@ export function App() {
       >
         <div className="futurax-pill mb-7">
           <span className="h-1.5 w-1.5 rounded-full bg-[#9ef0df]" />
-          Futurax · Real-Time 3D &amp; Motion Studio
+          Futurax · Real-Time 3D, CAD &amp; Voice AI Studio
         </div>
 
         {/* Clean, bold neo-grotesque floating 3D title */}
@@ -107,8 +107,8 @@ export function App() {
         </h1>
 
         <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#a6a0bf] sm:text-base md:text-lg">
-          Draw anything on the left or move in front of your camera — watch it come alive in 3D on
-          the right. Export models and animated videos anytime.
+          Draw anything on the left, talk to the Futurax AI agent, and view it live in solid 3D,
+          2D, or AutoCAD mode on the right. Export models and videos anytime.
         </p>
 
         {/* FLOATING "LET'S FLY" BUTTON */}

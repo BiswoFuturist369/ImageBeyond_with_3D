@@ -1,5 +1,5 @@
 import React from 'react'
-import { X, Brush, Camera, Compass, Download, Sparkles } from 'lucide-react'
+import { X, Brush, Mic, Compass, Download, Sparkles } from 'lucide-react'
 
 interface TutorialModalProps {
   onClose: () => void
@@ -10,26 +10,26 @@ const STEPS = [
   {
     icon: Brush,
     accent: '#b8a4ff',
-    title: '1. Draw Mode — Solid 3D Extrusion',
-    desc: 'Pick a color and choose Solid (default beveled 3D), Tube, Ribbon, or Crystal on the left canvas. Sketch any letter, logo, or shape and watch it build solidly on the right in real time. Try the quick "A", "Spiral", or "∞" buttons too.',
+    title: '1. Draw First, Restyle Anytime',
+    desc: 'Sketch any letter, logo, or shape on the left canvas. Tap Solid, Tube, Ribbon, or Crystal anytime AFTER drawing to instantly transform your entire 3D model without redrawing!',
   },
   {
     icon: Compass,
     accent: '#38bdf8',
     title: '2. Switch Views: 3D · 2D · CAD',
-    desc: 'In the top-left of the right viewport, toggle between Solid 3D orbit view, flat Orthographic 2D front projection, or AutoCAD blueprint view with crisp edge outlines and live W × H × D millimeter dimensions.',
+    desc: 'Toggle the top-left switcher on the right viewport between Solid 3D orbit view, flat Orthographic 2D front projection, or AutoCAD blueprint view with edge outlines and live W × H × D millimeter dimensions.',
   },
   {
-    icon: Camera,
+    icon: Mic,
     accent: '#9ef0df',
-    title: '3. Front-Camera Motion Capture',
-    desc: 'Tap "Camera" in the Studio header. Your browser will ask for front-camera permission — once allowed, move your hands or body and watch the 3D avatar mirror your energy live. Hit "Record Motion Moment" to save the animated clip. No camera? Use the built-in Demo Performer presets.',
+    title: '3. Futurax AI Voice Agent',
+    desc: 'Click "AI Agent" in the Studio header and tap the mic to talk in real time (or type). Try saying "improvise this", "make it crystal", "mirror it", "make it mint", "show CAD view", or "draw a heart". It modifies your sketch live and talks back!',
   },
   {
     icon: Download,
     accent: '#f0abfc',
-    title: '4. Resize, Save & Download',
-    desc: 'Drag the middle divider bar left or right to expand either panel. You can save up to 10 drawings or motion moments per day into your animated Work gallery, and export anytime as a .GLB 3D model or .WEBM video.',
+    title: '4. Resize, Save & Export',
+    desc: 'Drag the middle divider bar left or right to expand either panel. Save up to 10 drawings per day into your animated Work gallery, and download anytime as a .GLB 3D model or .WEBM video.',
   },
 ]
 
@@ -45,7 +45,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ onClose, onStartSt
             <div>
               <h2 className="font-display text-lg font-bold text-white">Quick Tutorial</h2>
               <p className="text-xs text-[#9893b0]">
-                How to draw, use CAD view &amp; capture live motion in Futurax
+                How to draw, switch 3D/CAD styles &amp; talk to the Futurax AI Agent
               </p>
             </div>
           </div>

@@ -138,8 +138,8 @@ export const WorkSection: React.FC<WorkSectionProps> = ({
             Floating 3D gallery
           </h2>
           <p className="mt-3 max-w-xl text-sm text-[#9893b0] sm:text-base">
-            10 animated 3D sculptures floating in space — plus every drawing and motion moment
-            you save from the studio stays alive right here.
+            10 animated 3D sculptures floating in space — plus every drawing you save from the
+            studio stays alive right here.
           </p>
         </div>
 
@@ -171,8 +171,7 @@ export const WorkSection: React.FC<WorkSectionProps> = ({
           <Sparkles className="mb-4 h-9 w-9 text-[#b8a4ff]" />
           <h3 className="font-display text-xl font-semibold text-white">Your gallery is empty</h3>
           <p className="mt-2 max-w-md text-sm text-[#9893b0]">
-            Draw anything or record a front-camera motion moment in the studio and click
-            &ldquo;Save creation&rdquo; to display it floating here.
+            Draw anything in the studio and click &ldquo;Save&rdquo; to display it floating here.
           </p>
           <button
             onClick={onOpenStudio}

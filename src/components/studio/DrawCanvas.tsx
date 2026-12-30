@@ -4,6 +4,8 @@ import type { Point2D, StrokePath, StrokeStyle } from '../../types'
 
 interface DrawCanvasProps {
   strokes: StrokePath[]
+  activeStyle: StrokeStyle
+  onStyleChange: (style: StrokeStyle) => void
   onChange: (strokes: StrokePath[]) => void
   disabled?: boolean
 }
@@ -17,7 +19,13 @@ const STYLES: { id: StrokeStyle; label: string }[] = [
   { id: 'crystal', label: 'Crystal' },
 ]
 
-export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disabled }) => {
+export const DrawCanvas: React.FC<DrawCanvasProps> = ({
+  strokes,
+  activeStyle,
+  onStyleChange,
+  onChange,
+  disabled,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const isDrawingRef = useRef(false)
@@ -27,7 +35,6 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
 
   const [color, setColor] = useState('#b8a4ff')
   const [width, setWidth] = useState(12)
-  const [style, setStyle] = useState<StrokeStyle>('solid')
   const [redoStack, setRedoStack] = useState<StrokePath[]>([])
 
   // Keep baseStrokesRef synced when not actively drawing
@@ -152,7 +159,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
       points: [pt],
       color,
       width,
-      style,
+      style: activeStyle,
     }
     isDrawingRef.current = true
     setRedoStack([])
@@ -230,7 +237,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
         ],
         color,
         width: Math.max(12, width),
-        style,
+        style: activeStyle,
       }
       const s2: StrokePath = {
         id: `stamp_a2_${Date.now()}`,
@@ -240,7 +247,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
         ],
         color,
         width: Math.max(12, width),
-        style,
+        style: activeStyle,
       }
       const next = [...strokes, s1, s2]
       baseStrokesRef.current = next
@@ -267,7 +274,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
     }
     const next = [
       ...strokes,
-      { id: `stamp_${Date.now()}`, points: pts, color, width, style },
+      { id: `stamp_${Date.now()}`, points: pts, color, width, style: activeStyle },
     ]
     baseStrokesRef.current = next
     onChange(next)
@@ -302,12 +309,13 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({ strokes, onChange, disab
           {STYLES.map((s) => (
             <button
               key={s.id}
-              onClick={() => setStyle(s.id)}
+              onClick={() => onStyleChange(s.id)}
               className={`rounded-md border px-2 py-1 text-[10px] font-medium uppercase transition ${
-                style === s.id
+                activeStyle === s.id
                   ? 'border-[#b8a4ff]/70 bg-[#b8a4ff]/25 text-white'
                   : 'border-white/10 bg-black/35 text-[#9893b0] hover:border-white/25'
               }`}
+              title={`Transform drawing into ${s.label}`}
             >
               {s.label}
             </button>

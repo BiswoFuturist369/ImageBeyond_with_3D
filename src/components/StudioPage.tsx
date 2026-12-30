@@ -1,8 +1,6 @@
 import React, { useRef, useState } from 'react'
 import {
   ArrowLeft,
-  Brush,
-  Camera,
   Download,
   Video,
   Save,
@@ -13,18 +11,19 @@ import {
   Loader2,
   GripVertical,
   HelpCircle,
+  Mic,
 } from 'lucide-react'
 import type {
   CreationItem,
   DailyQuota,
-  LiveMotionState,
   MaterialPreset,
-  MotionFrame,
   StrokePath,
+  StrokeStyle,
+  ViewMode,
 } from '../types'
 import { DrawCanvas } from './studio/DrawCanvas'
-import { CameraMotionPanel } from './studio/CameraMotionPanel'
 import { LiveVisualizer3D, type LiveVisualizerHandle } from './studio/LiveVisualizer3D'
+import { VoiceAIAgent } from './studio/VoiceAIAgent'
 import { TutorialModal } from './TutorialModal'
 import { downloadBlob } from '../three/exportUtils'
 
@@ -47,38 +46,36 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   onBackHome,
   onSaveCreation,
 }) => {
-  const [mode, setMode] = useState<'draw' | 'camera'>('draw')
   const [strokes, setStrokes] = useState<StrokePath[]>([])
-  const [recordedFrames, setRecordedFrames] = useState<MotionFrame[] | undefined>(undefined)
+  const [activeStyle, setActiveStyle] = useState<StrokeStyle>('solid')
   const [material, setMaterial] = useState<MaterialPreset>('amber')
   const [depth, setDepth] = useState(1.1)
+  const [viewMode, setViewMode] = useState<ViewMode>('3d')
   const [title, setTitle] = useState('')
   const [splitPct, setSplitPct] = useState(48)
   const [exporting, setExporting] = useState(false)
   const [recordingPct, setRecordingPct] = useState<number | null>(null)
   const [toast, setToast] = useState<{ type: 'ok' | 'warn'; msg: string } | null>(null)
   const [showTutorial, setShowTutorial] = useState(false)
+  const [showAgent, setShowAgent] = useState(false)
 
   const splitContainerRef = useRef<HTMLDivElement>(null)
   const visualizerRef = useRef<LiveVisualizerHandle>(null)
   const draggingRef = useRef(false)
-  const liveMotionRef = useRef<LiveMotionState>({
-    cx: 0,
-    cy: 0,
-    spread: 0.4,
-    energy: 0.3,
-    left: 0.2,
-    right: 0.2,
-    top: 0.2,
-    bottom: 0.2,
-    active: false,
-  })
 
   const limitReached = quota.count >= quota.limit
 
   const showToast = (type: 'ok' | 'warn', msg: string) => {
     setToast({ type, msg })
     window.setTimeout(() => setToast(null), 3400)
+  }
+
+  /** Transform ALL existing drawn strokes immediately when user taps Solid/Tube/Ribbon/Crystal */
+  const handleStyleChange = (nextStyle: StrokeStyle) => {
+    setActiveStyle(nextStyle)
+    setStrokes((prev) =>
+      prev.length > 0 ? prev.map((s) => ({ ...s, style: nextStyle })) : prev,
+    )
   }
 
   const handleDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -99,38 +96,25 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     document.body.style.userSelect = ''
   }
 
-  const handleSave = (overrideFrames?: MotionFrame[]) => {
+  const handleSave = () => {
     if (limitReached) {
       showToast('warn', 'Daily limit reached (10/10). Come back tomorrow to create more.')
       return
     }
-    const isMotion = mode === 'camera' || Boolean(overrideFrames)
-    if (!isMotion && strokes.length === 0) {
+    if (strokes.length === 0) {
       showToast('warn', 'Draw something on the left panel before saving!')
       return
     }
-    const framesToUse = overrideFrames ?? recordedFrames
-    if (isMotion && (!framesToUse || framesToUse.length < 3)) {
-      showToast('warn', 'Record a motion moment first so it can animate in your Work gallery!')
-      return
-    }
 
-    const cleanTitle =
-      title.trim() ||
-      (isMotion
-        ? `Motion Moment #${quota.count + 1}`
-        : `Futurax Sketch #${quota.count + 1}`)
+    const cleanTitle = title.trim() || `Futurax Sketch #${quota.count + 1}`
 
     const item: CreationItem = {
       id: `user_${Date.now()}`,
       title: cleanTitle,
-      subtitle: isMotion
-        ? `Captured ${((framesToUse?.[framesToUse.length - 1]?.t ?? 3000) / 1000).toFixed(1)}s live motion performance`
-        : `${strokes.length} sculpted 3D stroke${strokes.length === 1 ? '' : 's'} extruded live`,
-      category: isMotion ? 'Motion' : 'Drawing',
-      kind: isMotion ? 'motion' : 'drawing',
-      strokes: isMotion ? undefined : strokes,
-      motionFrames: isMotion ? framesToUse : undefined,
+      subtitle: `${strokes.length} sculpted 3D stroke${strokes.length === 1 ? '' : 's'} (${activeStyle})`,
+      category: 'Drawing',
+      kind: 'drawing',
+      strokes,
       material,
       depth,
       accentColor: material === 'cyber' ? '#9ef0df' : material === 'plasma' ? '#e879f9' : '#b8a4ff',
@@ -150,7 +134,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     if (!visualizerRef.current) return
     setExporting(true)
     try {
-      const slug = (title.trim() || `futurax-${mode}-${Date.now()}`)
+      const slug = (title.trim() || `futurax-${Date.now()}`)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
       await visualizerRef.current.exportGLB(`${slug}.glb`)
@@ -167,7 +151,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     setRecordingPct(0)
     try {
       const blob = await visualizerRef.current.recordVideo(4000, (p) => setRecordingPct(p))
-      const slug = (title.trim() || `futurax-${mode}-${Date.now()}`)
+      const slug = (title.trim() || `futurax-${Date.now()}`)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
       downloadBlob(blob, `${slug}.webm`)
@@ -192,35 +176,22 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             Home
           </button>
 
-          <div className="hidden font-display text-sm font-bold tracking-[-0.03em] text-white sm:block">
+          <div className="font-display text-sm font-bold tracking-[-0.03em] text-white">
             Futura<span className="text-[#b8a4ff]">x</span>
-    </div>
+          </div>
 
-          <div className="flex items-center rounded-full border border-white/10 bg-black/50 p-0.5">
-            <button
-              onClick={() => setMode('draw')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                mode === 'draw'
-                  ? 'bg-[#b8a4ff] font-semibold text-[#0b0818]'
-                  : 'text-[#a29cbe] hover:text-white'
-              }`}
-            >
-              <Brush className="h-3 w-3" />
-              Draw
-            </button>
-            <button
-              onClick={() => setMode('camera')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                mode === 'camera'
-                  ? 'bg-[#9ef0df] font-semibold text-[#06211e]'
-                  : 'text-[#a29cbe] hover:text-white'
-              }`}
-            >
-              <Camera className="h-3 w-3" />
-              Camera
-            </button>
-    </div>
-    </div>
+          <button
+            onClick={() => setShowAgent((o) => !o)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+              showAgent
+                ? 'border-[#9ef0df] bg-[#9ef0df] text-[#05211d] shadow-[0_0_18px_rgba(158,240,223,0.45)]'
+                : 'border-[#9ef0df]/45 bg-[#9ef0df]/15 text-[#9ef0df] hover:bg-[#9ef0df]/25'
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5" />
+            AI Agent
+          </button>
+        </div>
 
         <div className="flex items-center gap-2">
           <input
@@ -241,8 +212,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             <span className={limitReached ? 'font-semibold text-rose-300' : 'font-semibold text-[#9ef0df]'}>
               {quota.count}/{quota.limit}
             </span>
-    </div>
-    </div>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -253,8 +224,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             <HelpCircle className="h-3.5 w-3.5" />
             Guide
           </button>
+
           <button
-            onClick={() => handleSave()}
+            onClick={handleSave}
             disabled={limitReached}
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0a0814] transition hover:bg-[#e7e0ff] disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -288,7 +260,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               </>
             )}
           </button>
-    </div>
+        </div>
       </header>
 
       {/* Secondary Material & Extrusion Strip */}
@@ -309,24 +281,22 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               {m.label}
             </button>
           ))}
-    </div>
+        </div>
 
-        {mode === 'draw' && (
-          <div className="flex items-center gap-2 text-[11px] text-[#9893b0]">
-            <span>Depth</span>
-            <input
-              type="range"
-              min={0.3}
-              max={2.4}
-              step={0.1}
-              value={depth}
-              onChange={(e) => setDepth(Number(e.target.value))}
-              className="w-24 accent-[#b8a4ff]"
-            />
-            <span className="w-7 font-medium text-white">{depth.toFixed(1)}</span>
-    </div>
-        )}
-    </div>
+        <div className="flex items-center gap-2 text-[11px] text-[#9893b0]">
+          <span>Depth</span>
+          <input
+            type="range"
+            min={0.3}
+            max={2.4}
+            step={0.1}
+            value={depth}
+            onChange={(e) => setDepth(Number(e.target.value))}
+            className="w-24 accent-[#b8a4ff]"
+          />
+          <span className="w-7 font-medium text-white">{depth.toFixed(1)}</span>
+        </div>
+      </div>
 
       {limitReached && (
         <div className="flex shrink-0 items-center justify-center gap-2 border-b border-rose-500/35 bg-rose-950/45 px-4 py-2 text-xs text-rose-200">
@@ -335,7 +305,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             Daily limit reached (10 / 10). You can still orbit, inspect, and download your current
             work — come back tomorrow for 10 fresh creations.
           </span>
-    </div>
+        </div>
       )}
 
       {/* Split-Screen Resizable Workspace */}
@@ -347,25 +317,13 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           className="h-[46%] min-h-[220px] w-full shrink-0 overflow-hidden md:h-full md:w-[var(--left-w)]"
           style={{ ['--left-w' as string]: `${splitPct}%` }}
         >
-          {mode === 'draw' ? (
-            <DrawCanvas strokes={strokes} onChange={setStrokes} />
-          ) : (
-            <CameraMotionPanel
-              onLiveMotion={(state) => {
-                liveMotionRef.current = state
-              }}
-              onRecordComplete={(frames) => {
-                setRecordedFrames(frames)
-                if (!limitReached) {
-                  handleSave(frames)
-                } else {
-                  showToast('warn', 'Motion recorded for preview, but daily limit (10/10) reached.')
-                }
-              }}
-              disabled={limitReached}
-            />
-          )}
-    </div>
+          <DrawCanvas
+            strokes={strokes}
+            activeStyle={activeStyle}
+            onStyleChange={handleStyleChange}
+            onChange={setStrokes}
+          />
+        </div>
 
         {/* Expandable Middle Divider Bar */}
         <div
@@ -402,21 +360,41 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
-    </div>
-    </div>
+          </div>
+        </div>
 
         <div className="flex-1 overflow-hidden">
           <LiveVisualizer3D
             ref={visualizerRef}
-            mode={mode}
             strokes={strokes}
-            recordedFrames={recordedFrames}
-            liveMotionRef={liveMotionRef}
             material={material}
             depth={depth}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
           />
-    </div>
-    </div>
+        </div>
+      </div>
+
+      {/* Real-time Voice AI Co-Creator Agent */}
+      <VoiceAIAgent
+        open={showAgent}
+        onClose={() => setShowAgent(false)}
+        ctx={{
+          strokes,
+          activeStyle,
+          material,
+          depth,
+          viewMode,
+          setStrokes,
+          setStyle: handleStyleChange,
+          setMaterial,
+          setDepth,
+          setViewMode,
+          saveCreation: handleSave,
+          exportGLB: handleExportGLB,
+          exportVideo: handleDownloadVideo,
+        }}
+      />
 
       {toast && (
         <div
@@ -432,8 +410,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             <AlertTriangle className="h-4 w-4 text-amber-400" />
           )}
           {toast.msg}
-    </div>
+        </div>
       )}
+
       {showTutorial && <TutorialModal onClose={() => setShowTutorial(false)} />}
     </div>
   )

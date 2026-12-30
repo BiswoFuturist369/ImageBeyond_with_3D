@@ -2,12 +2,8 @@ import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RotateCw, Grid3x3, Box, Square, Compass } from 'lucide-react'
-import type { LiveMotionState, MaterialPreset, MotionFrame, StrokePath, ViewMode } from '../../types'
-import {
-  buildDrawingRig,
-  buildMotionAvatarRig,
-  type AnimatedRig,
-} from '../../three/buildCreationMesh'
+import type { MaterialPreset, StrokePath, ViewMode } from '../../types'
+import { buildDrawingRig, type AnimatedRig } from '../../three/buildCreationMesh'
 import { exportObjectToGLB, recordCanvasToWebM } from '../../three/exportUtils'
 
 export interface LiveVisualizerHandle {
@@ -16,16 +12,15 @@ export interface LiveVisualizerHandle {
 }
 
 interface LiveVisualizer3DProps {
-  mode: 'draw' | 'camera'
   strokes: StrokePath[]
-  recordedFrames?: MotionFrame[]
-  liveMotionRef: React.MutableRefObject<LiveMotionState>
   material: MaterialPreset
   depth: number
+  viewMode: ViewMode
+  onViewModeChange: (vm: ViewMode) => void
 }
 
 export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisualizer3DProps>(
-  ({ mode, strokes, recordedFrames, liveMotionRef, material, depth }, ref) => {
+  ({ strokes, material, depth, viewMode, onViewModeChange }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<THREE.Scene | null>(null)
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -37,9 +32,8 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
     const bboxHelperRef = useRef<THREE.BoxHelper | null>(null)
     const rigRef = useRef<AnimatedRig | null>(null)
     const autoRotateRef = useRef(false)
-    const viewModeRef = useRef<ViewMode>('3d')
+    const viewModeRef = useRef<ViewMode>(viewMode)
 
-    const [viewMode, setViewMode] = useState<ViewMode>('3d')
     const [autoRotate, setAutoRotate] = useState(false)
     const [wireframe, setWireframe] = useState(false)
     const [dims, setDims] = useState<{ w: string; h: string; d: string } | null>(null)
@@ -64,7 +58,6 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
       },
     }))
 
-    // Initialize Three.js scene once
     useEffect(() => {
       const container = containerRef.current
       if (!container) return
@@ -127,13 +120,11 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
       rim.position.set(-4, 3, -5)
       scene.add(rim)
 
-      // Standard studio floor grid
       const grid = new THREE.GridHelper(16, 32, '#5a4999', '#1e1738')
       grid.position.y = -2.2
       scene.add(grid)
       gridRef.current = grid
 
-      // AutoCAD blueprint extras (hidden unless viewMode === 'cad')
       const cadExtras = new THREE.Group()
       cadExtras.visible = false
       const cadWallMajor = new THREE.GridHelper(12, 12, '#38bdf8', '#16354d')
@@ -169,13 +160,12 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
         if (!renderer) return
         rafId = requestAnimationFrame(animate)
         const t = clock.getElapsedTime()
-        const activeView = viewModeRef.current
-        if (activeView === '2d') {
+        if (viewModeRef.current === '2d') {
           renderer.render(scene, orthoCam)
         } else {
           controls.autoRotate = autoRotateRef.current
           controls.update()
-          rigRef.current?.update(t, mode === 'camera' ? liveMotionRef.current : undefined)
+          rigRef.current?.update(t)
           if (bboxHelperRef.current) bboxHelperRef.current.update()
           renderer.render(scene, perspCam)
         }
@@ -194,9 +184,8 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
           container.removeChild(renderer.domElement)
         }
       }
-    }, [mode])
+    }, [])
 
-    // Update scene theme when switching 3D / 2D / AutoCAD
     useEffect(() => {
       const scene = sceneRef.current
       const grid = gridRef.current
@@ -228,7 +217,6 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
       }
     }, [viewMode])
 
-    // Rebuild 3D geometry live whenever strokes/mode/material/depth/wireframe/viewMode change
     useEffect(() => {
       const scene = sceneRef.current
       if (!scene) return
@@ -245,15 +233,10 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
       }
 
       const isCad = viewMode === 'cad'
-      const nextRig =
-        mode === 'camera'
-          ? buildMotionAvatarRig(material, recordedFrames, wireframe || (isCad && false))
-          : buildDrawingRig(strokes, material, depth, wireframe, isCad)
-
+      const nextRig = buildDrawingRig(strokes, material, depth, wireframe, isCad)
       scene.add(nextRig.group)
       rigRef.current = nextRig
 
-      // Compute CAD bounding-box measurements
       const box = new THREE.Box3().setFromObject(nextRig.group)
       if (!box.isEmpty()) {
         const size = new THREE.Vector3()
@@ -271,13 +254,13 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
       } else {
         setDims(null)
       }
-    }, [mode, strokes, recordedFrames, material, depth, wireframe, viewMode])
+    }, [strokes, material, depth, wireframe, viewMode])
 
     return (
       <div className="relative h-full w-full overflow-hidden bg-[#070514]">
         <div ref={containerRef} className="h-full w-full" />
 
-        {/* Top-left View Mode Switcher: 3D | 2D | CAD */}
+        {/* View Mode Switcher: 3D | 2D | CAD */}
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full border border-white/15 bg-black/65 p-0.5 backdrop-blur-md">
             {(
@@ -291,7 +274,7 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
               return (
                 <button
                   key={vm.id}
-                  onClick={() => setViewMode(vm.id)}
+                  onClick={() => onViewModeChange(vm.id)}
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase transition ${
                     viewMode === vm.id
                       ? vm.id === 'cad'
@@ -338,7 +321,6 @@ export const LiveVisualizer3D = React.forwardRef<LiveVisualizerHandle, LiveVisua
           </button>
         </div>
 
-        {/* AutoCAD Blueprint Telemetry Stamp */}
         {viewMode === 'cad' && (
           <div className="pointer-events-none absolute right-3 bottom-3 rounded-lg border border-sky-400/35 bg-[#081523]/85 px-3 py-2 font-mono-tech text-[10px] text-sky-200 backdrop-blur-md">
             <div className="font-semibold tracking-[0.18em] text-sky-400 uppercase">

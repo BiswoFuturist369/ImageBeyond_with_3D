@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Cpu, Camera, Download, ShieldCheck, Send, CheckCircle2, Mail, MapPin } from 'lucide-react'
+import { Cpu, Mic, Download, ShieldCheck, Send, CheckCircle2, Mail, MapPin } from 'lucide-react'
 
 /** Minimal rotating dotted particle globe inspired by the 2nd reference image */
 const DottedGlobeCanvas: React.FC = () => {
@@ -124,9 +124,9 @@ export const AboutContactSections: React.FC = () => {
       desc: 'Every stroke on the left panel extrudes instantaneously into sculpted 3D tubes, ribbons, or crystalline geometry on the right.',
     },
     {
-      icon: Camera,
-      title: 'Front-Camera Motion',
-      desc: 'Open your webcam to animate a sleek 3D avatar with your own movement — or explore instantly with built-in demo motion modes.',
+      icon: Mic,
+      title: 'Voice AI Co-Creator',
+      desc: 'Talk or type directly to the Futurax AI agent — ask it to improvise, mirror, smooth, recolor, switch CAD view, or transform your sketch live.',
     },
     {
       icon: Download,
@@ -136,7 +136,7 @@ export const AboutContactSections: React.FC = () => {
     {
       icon: ShieldCheck,
       title: '10 Daily Creations',
-      desc: 'Create up to 10 drawings or motion moments each day, saved and animated right inside your personal Work gallery.',
+      desc: 'Create up to 10 drawings each day, saved and animated right inside your personal Work gallery.',
     },
   ]
 
@@ -154,7 +154,7 @@ export const AboutContactSections: React.FC = () => {
             <br className="hidden sm:block" /> to shape ideas in 3D
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-[#9893b0] sm:text-base">
-            Our mission is to turn quick sketches and human movement into expressive 3D worlds
+            Our mission is to turn quick sketches and voice ideas into expressive 3D worlds
             — instantly, effortlessly, right in your browser.
           </p>
 
@@ -307,7 +307,7 @@ export const AboutContactSections: React.FC = () => {
       {/* FOOTER */}
       <footer className="relative z-10 border-t border-white/[0.06] bg-[#04030a]/90 px-4 py-10 text-center">
         <div className="font-display text-2xl font-bold tracking-[0.22em] text-white sm:text-3xl">
-          FURURAX
+          FUTURAX
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-[#8f89aa]">
           <a href="mailto:biswo3690@gmail.com" className="transition hover:text-white">
@@ -326,7 +326,7 @@ export const AboutContactSections: React.FC = () => {
           <span>Created by BiswoFuturist369</span>
         </div>
         <div className="mt-3 text-[11px] text-[#6d6785]">
-          © {new Date().getFullYear()} FURURAX. All rights reserved.
+          © {new Date().getFullYear()} FUTURAX. All rights reserved.
         </div>
       </footer>
     </>
